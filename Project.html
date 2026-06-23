@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Room Interior Planner</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+  body{background:#f0ede8;color:#1a1a1a;height:100vh;display:flex;flex-direction:column}
+  #app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+  /* TOOLBAR */
+  #toolbar{display:flex;align-items:center;gap:8px;padding:8px 14px;background:#fff;border-bottom:1px solid #e0ddd8;flex-wrap:wrap;flex-shrink:0}
+  #toolbar h2{font-size:15px;font-weight:600;margin-right:4px;white-space:nowrap;color:#1a1a1a;display:flex;align-items:center;gap:6px}
+  .tool-btn{padding:5px 11px;font-size:12px;border:1px solid #d0cdc8;border-radius:8px;cursor:pointer;background:#fff;color:#333;white-space:nowrap;display:flex;align-items:center;gap:5px;transition:background .15s,border-color .15s}
+  .tool-btn:hover{background:#f5f2ee;border-color:#bbb}
+  .tool-btn.active{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8}
+  .sep{width:1px;height:22px;background:#e0ddd8;flex-shrink:0}
+  #color-row{display:flex;align-items:center;gap:5px;font-size:12px;color:#666}
+  .color-swatch{width:20px;height:20px;border-radius:50%;border:2px solid transparent;cursor:pointer;flex-shrink:0;transition:border-color .15s}
+  .color-swatch:hover{border-color:#999}
+  .color-swatch.selected{border-color:#1d4ed8}
+  #clear-confirm{display:none;align-items:center;gap:6px;background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:4px 10px;font-size:12px;color:#92400e}
+  #clear-confirm button{padding:3px 10px;font-size:11px;border-radius:6px;cursor:pointer;border:1px solid #fcd34d;background:#fff;transition:background .1s}
+  #clear-confirm .yes-btn{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}
+  #clear-confirm .yes-btn:hover{background:#fecaca}
+  #clear-confirm .no-btn:hover{background:#fef9ee}
+
+  /* MAIN LAYOUT */
+  #main{display:flex;flex:1;overflow:hidden}
+
+  /* SIDEBAR */
+  #sidebar{width:165px;flex-shrink:0;background:#faf9f7;border-right:1px solid #e0ddd8;overflow-y:auto;padding:8px}
+  .cat-label{font-size:10px;font-weight:600;color:#999;text-transform:uppercase;letter-spacing:.6px;margin:10px 0 5px;padding:0 2px}
+  .furniture-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .furn-item{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 4px;border:1px solid #e5e2dd;border-radius:8px;cursor:grab;background:#fff;font-size:10px;color:#666;text-align:center;gap:2px;user-select:none;transition:background .15s,border-color .15s}
+  .furn-item:hover{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8}
+  .furn-item:active{cursor:grabbing}
+  .furn-icon{font-size:20px;line-height:1}
+
+  /* CANVAS AREA */
+  #canvas-wrap{flex:1;overflow:hidden;position:relative;background:#f0ede8}
+  #floor-canvas{display:block;cursor:crosshair}
+
+  /* SELECTED ITEM PANEL */
+  #selected-panel{position:absolute;bottom:48px;right:14px;background:#fff;border:1px solid #d0cdc8;border-radius:12px;padding:12px;font-size:12px;display:none;gap:10px;flex-direction:column;min-width:160px;z-index:10;box-shadow:0 4px 16px rgba(0,0,0,.1)}
+  #selected-panel h3{font-size:13px;font-weight:600;color:#1a1a1a}
+  .panel-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .panel-row label{color:#666;white-space:nowrap}
+  .panel-row input[type=range]{flex:1}
+  .panel-row input[type=color]{width:32px;height:26px;border:1px solid #d0cdc8;border-radius:6px;cursor:pointer;padding:1px}
+  .panel-val{font-size:11px;color:#999;min-width:32px;text-align:right}
+  .del-btn{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:8px;padding:5px 10px;cursor:pointer;font-size:12px;width:100%;display:flex;align-items:center;justify-content:center;gap:5px;transition:background .15s}
+  .del-btn:hover{background:#fecaca}
+
+  /* STATUS BAR */
+  #status-bar{padding:5px 14px;font-size:11px;color:#888;background:#fff;border-top:1px solid #e0ddd8;display:flex;justify-content:space-between;flex-shrink:0}
+
+  /* ROOM LABEL POPUP */
+  #room-label-wrap{display:none;position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid #d0cdc8;border-radius:10px;padding:8px 12px;font-size:12px;gap:8px;align-items:center;z-index:20;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+  #room-label-wrap input{border:1px solid #d0cdc8;border-radius:6px;padding:4px 8px;font-size:12px;width:130px}
+  #room-label-wrap button{padding:4px 10px;font-size:12px;border:1px solid #93c5fd;background:#dbeafe;color:#1d4ed8;border-radius:6px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOOLBAR -->
+  <div id="toolbar">
+    <h2><i class="ti ti-home"></i> Room Planner</h2>
+    <div class="sep"></div>
+    <button class="tool-btn active" id="btn-select" onclick="setTool('select')"><i class="ti ti-cursor-text"></i> Select</button>
+    <button class="tool-btn" id="btn-wall" onclick="setTool('wall')"><i class="ti ti-square"></i> Draw Room</button>
+    <button class="tool-btn" id="btn-door" onclick="setTool('door')"><i class="ti ti-door"></i> Door</button>
+    <button class="tool-btn" id="btn-window" onclick="setTool('window')"><i class="ti ti-layout-columns"></i> Window</button>
+    <div class="sep"></div>
+    <div id="color-row">
+      Floor:
+      <div class="color-swatch selected" style="background:#e8d5b0" title="Hardwood" onclick="setFloor('#e8d5b0',this)"></div>
+      <div class="color-swatch" style="background:#c9c9c9" title="Tile" onclick="setFloor('#c9c9c9',this)"></div>
+      <div class="color-swatch" style="background:#8b6f47" title="Dark wood" onclick="setFloor('#8b6f47',this)"></div>
+      <div class="color-swatch" style="background:#d4e9d1" title="Green" onclick="setFloor('#d4e9d1',this)"></div>
+      <div class="color-swatch" style="background:#e8e8e8" title="Marble" onclick="setFloor('#e8e8e8',this)"></div>
+    </div>
+    <div class="sep"></div>
+    <button class="tool-btn" onclick="askClear()"><i class="ti ti-trash"></i> Clear</button>
+    <div id="clear-confirm">
+      Clear all?
+      <button class="yes-btn" onclick="doClear()">Yes, clear</button>
+      <button class="no-btn" onclick="hideClear()">Cancel</button>
+    </div>
+    <button class="tool-btn" onclick="exportPNG()"><i class="ti ti-download"></i> Export PNG</button>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+
+    <!-- SIDEBAR -->
+    <div id="sidebar">
+      <div class="cat-label">Seating</div>
+      <div class="furniture-grid">
+        <div class="furn-item" draggable="true" data-type="sofa" data-w="120" data-h="60" data-label="Sofa"><span class="furn-icon">🛋️</span>Sofa</div>
+        <div class="furn-item" draggable="true" data-type="chair" data-w="55" data-h="55" data-label="Chair"><span class="furn-icon">🪑</span>Chair</div>
+        <div class="furn-item" draggable="true" data-type="loveseat" data-w="90" data-h="55" data-label="Loveseat"><span class="furn-icon">🛋️</span>Loveseat</div>
+        <div class="furn-item" draggable="true" data-type="recliner" data-w="65" data-h="70" data-label="Recliner"><span class="furn-icon">🪑</span>Recliner</div>
+      </div>
+
+      <div class="cat-label">Tables</div>
+      <div class="furniture-grid">
+        <div class="furn-item" draggable="true" data-type="coffee-table" data-w="90" data-h="50" data-label="Coffee Table"><span class="furn-icon">◼</span>Coffee</div>
+        <div class="furn-item" draggable="true" data-type="dining-table" data-w="100" data-h="70" data-label="Dining Table"><span class="furn-icon">⬛</span>Dining</div>
+        <div class="furn-item" draggable="true" data-type="round-table" data-w="70" data-h="70" data-label="Round Table" data-shape="circle"><span class="furn-icon">⭕</span>Round</div>
+        <div class="furn-item" draggable="true" data-type="side-table" data-w="45" data-h="45" data-label="Side Table"><span class="furn-icon">◼</span>Side</div>
+      </div>
+
+      <div class="cat-label">Bedroom</div>
+      <div class="furniture-grid">
+        <div class="furn-item" draggable="true" data-type="bed-king" data-w="160" data-h="120" data-label="King Bed"><span class="furn-icon">🛏️</span>King Bed</div>
+        <div class="furn-item" draggable="true" data-type="bed-queen" data-w="140" data-h="100" data-label="Queen Bed"><span class="furn-icon">🛏️</span>Queen</div>
+        <div class="furn-item" draggable="true" data-type="bed-single" data-w="100" data-h="80" data-label="Single Bed"><span class="furn-icon">🛏️</span>Single</div>
+        <div class="furn-item" draggable="true" data-type="wardrobe" data-w="110" data-h="55" data-label="Wardrobe"><span class="furn-icon">🚪</span>Wardrobe</div>
+        <div class="furn-item" draggable="true" data-type="dresser" data-w="80" data-h="45" data-label="Dresser"><span class="furn-icon">◼</span>Dresser</div>
+        <div class="furn-item" draggable="true" data-type="nightstand" data-w="45" data-h="45" data-label="Nightstand"><span class="furn-icon">◼</span>Nightstand</div>
+      </div>
+
+      <div class="cat-label">Kitchen</div>
+      <div class="furniture-grid">
+        <div class="furn-item" draggable="true" data-type="fridge" data-w="70" data-h="70" data-label="Fridge"><span class="furn-icon">🧊</span>Fridge</div>
+        <div class="furn-item" draggable="true" data-type="stove" data-w="70" data-h="60" data-label="Stove"><span class="furn-icon">🍳</span>Stove</div>
+        <div class="furn-item" draggable="true" data-type="sink" data-w="65" data-h="55" data-label="Sink"><span class="furn-icon">🚿</span>Sink</div>
+        <div class="furn-item" draggable="true" data-type="counter" data-w="110" data-h="55" data-label="Counter"><span class="furn-icon">◼</span>Counter</div>
+      </div>
+
+      <div class="cat-label">Bathroom</div>
+      <div class="furniture-grid">
+        <div class="furn-item" draggable="true" data-type="bathtub" data-w="110" data-h="60" data-label="Bathtub"><span class="furn-icon">🛁</span>Bathtub</div>
+        <div class="furn-item" draggable="true" data-type="toilet" data-w="45" data-h="65" data-label="Toilet"><span class="furn-icon">🚽</span>Toilet</div>
+        <div class="furn-item" draggable="true" data-type="shower" data-w="75" data-h="75" data-label="Shower"><span class="furn-icon">🚿</span>Shower</div>
+        <div class="furn-item" draggable="true" data-type="vanity" data-w="80" data-h="45" data-label="Vanity"><span class="furn-icon">🪞</span>Vanity</div>
+      </div>
+
+      <div class="cat-label">Office</div>
+      <div class="furniture-grid">
+        <div class="furn-item" draggable="true" data-type="desk" data-w="110" data-h="60" data-label="Desk"><span class="furn-icon">🖥️</span>Desk</div>
+        <div class="furn-item" draggable="true" data-type="bookshelf" data-w="80" data-h="30" data-label="Bookshelf"><span class="furn-icon">📚</span>Bookshelf</div>
+        <div class="furn-item" draggable="true" data-type="tv" data-w="90" data-h="20" data-label="TV Stand"><span class="furn-icon">📺</span>TV</div>
+        <div class="furn-item" draggable="true" data-type="plant" data-w="40" data-h="40" data-label="Plant" data-shape="circle"><span class="furn-icon">🪴</span>Plant</div>
+        <div class="furn-item" draggable="true" data-type="lamp" data-w="30" data-h="30" data-label="Lamp" data-shape="circle"><span class="furn-icon">💡</span>Lamp</div>
+        <div class="furn-item" draggable="true" data-type="rug" data-w="140" data-h="100" data-label="Rug"><span class="furn-icon">🟫</span>Rug</div>
+      </div>
+    </div>
+
+    <!-- CANVAS -->
+    <div id="canvas-wrap">
+      <canvas id="floor-canvas"></canvas>
+
+      <!-- Room label input popup -->
+      <div id="room-label-wrap">
+        <label style="font-size:12px;color:#555">Room name:</label>
+        <input type="text" id="room-label-input" placeholder="e.g. Living Room" maxlength="24">
+        <button onclick="confirmRoomLabel()">Add</button>
+      </div>
+
+      <!-- Selected item panel -->
+      <div id="selected-panel">
+        <h3 id="sel-name">Item</h3>
+        <div class="panel-row">
+          <label>Color</label>
+          <input type="color" id="sel-color" oninput="updateSelected('color',this.value)">
+        </div>
+        <div class="panel-row">
+          <label>Rotate</label>
+          <input type="range" min="0" max="270" step="90" value="0" id="sel-rot" oninput="updateSelected('rot',+this.value)">
+          <span class="panel-val" id="sel-rot-val">0°</span>
+        </div>
+        <div class="panel-row">
+          <label>Scale</label>
+          <input type="range" min="50" max="200" step="10" value="100" id="sel-scale" oninput="updateSelected('scale',+this.value)">
+          <span class="panel-val" id="sel-scale-val">100%</span>
+        </div>
+        <button class="del-btn" onclick="deleteSelected()"><i class="ti ti-trash"></i> Remove item</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATUS BAR -->
+  <div id="status-bar">
+    <span id="status-msg">Click "Draw Room" and drag on the canvas to create a room. Then drag furniture from the sidebar.</span>
+    <span id="status-coords"></span>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────
+const canvas = document.getElementById('floor-canvas');
+const ctx    = canvas.getContext('2d');
+const wrap   = document.getElementById('canvas-wrap');
+const statusMsg    = document.getElementById('status-msg');
+const statusCoords = document.getElementById('status-coords');
+const selPanel     = document.getElementById('selected-panel');
+
+let W = 0, H = 0;
+let tool       = 'select';
+let floorColor = '#e8d5b0';
+
+let rooms   = [];   // {x1,y1,x2,y2,label,color}
+let items   = [];   // furniture pieces
+let doors   = [];
+let windows = [];
+
+let drawStart   = null;
+let drawPreview = null;
+let pendingRoom = null;  // room waiting for label
+
+let dragging  = null;
+let dragOffX  = 0, dragOffY = 0;
+let selectedItem = null;
+let dragFurnData = null;
+
+// ── Furniture colors ───────────────────────────────────────────────────────
+const FURN_COLORS = {
+  sofa:'#6b7fa8', loveseat:'#6b7fa8', chair:'#8a9bc0', recliner:'#7a8cb5',
+  'coffee-table':'#b8956a', 'dining-table':'#b8956a', 'round-table':'#b8956a', 'side-table':'#c4a47a',
+  'bed-king':'#9bb8a0', 'bed-queen':'#9bb8a0', 'bed-single':'#aac5b0',
+  wardrobe:'#8a7060', dresser:'#9a8070', nightstand:'#9a8070',
+  fridge:'#d0d0d0', stove:'#c0c0c0', sink:'#b0c8d8', counter:'#d0c0a0',
+  bathtub:'#b0d0e0', toilet:'#d8d8d8', shower:'#c0d8e8', vanity:'#d8c8e0',
+  desk:'#c4a47a', bookshelf:'#a08060', tv:'#404040', plant:'#5a9060',
+  lamp:'#f0d890', rug:'#c88060'
+};
+
+const EMOJI = {
+  sofa:'🛋️', loveseat:'🛋️', chair:'🪑', recliner:'🪑',
+  'coffee-table':'', 'dining-table':'', 'round-table':'', 'side-table':'',
+  'bed-king':'🛏️', 'bed-queen':'🛏️', 'bed-single':'🛏️',
+  wardrobe:'🚪', dresser:'', nightstand:'',
+  fridge:'🧊', stove:'🍳', sink:'🚿', counter:'',
+  bathtub:'🛁', toilet:'🚽', shower:'🚿', vanity:'🪞',
+  desk:'🖥️', bookshelf:'📚', tv:'📺', plant:'🪴', lamp:'💡', rug:'🟫'
+};
+
+// ── Resize ─────────────────────────────────────────────────────────────────
+function resize() {
+  W = wrap.clientWidth;
+  H = wrap.clientHeight;
+  canvas.width  = W;
+  canvas.height = H;
+  draw();
+}
+window.addEventListener('resize', resize);
+setTimeout(resize, 60);
+
+// ── Tool switching ─────────────────────────────────────────────────────────
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('btn-' + t);
+  if (btn) btn.classList.add('active');
+  canvas.style.cursor = t === 'select' ? 'default' : 'crosshair';
+  if (t !== 'select') clearSelection();
+}
+
+// ── Floor color ────────────────────────────────────────────────────────────
+function setFloor(c, el) {
+  floorColor = c;
+  document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+  el.classList.add('selected');
+  draw();
+}
+
+// ── Clear ──────────────────────────────────────────────────────────────────
+function askClear() {
+  document.getElementById('clear-confirm').style.display = 'flex';
+}
+function hideClear() {
+  document.getElementById('clear-confirm').style.display = 'none';
+}
+function doClear() {
+  rooms = []; items = []; doors = []; windows = [];
+  clearSelection();
+  hideClear();
+  draw();
+  statusMsg.textContent = 'Canvas cleared. Draw a room to start again.';
+}
+
+// ── Room label popup ───────────────────────────────────────────────────────
+function showRoomLabelPopup(room) {
+  pendingRoom = room;
+  const el = document.getElementById('room-label-wrap');
+  el.style.display = 'flex';
+  document.getElementById('room-label-input').value = '';
+  document.getElementById('room-label-input').focus();
+}
+function confirmRoomLabel() {
+  if (!pendingRoom) return;
+  const val = document.getElementById('room-label-input').value.trim();
+  pendingRoom.label = val || 'Room';
+  rooms.push(pendingRoom);
+  pendingRoom = null;
+  document.getElementById('room-label-wrap').style.display = 'none';
+  draw();
+  statusMsg.textContent = 'Room added! Drag furniture from the sidebar onto your floor.';
+}
+document.getElementById('room-label-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') confirmRoomLabel();
+  if (e.key === 'Escape') {
+    pendingRoom = null;
+    document.getElementById('room-label-wrap').style.display = 'none';
+  }
+});
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function pt(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+function snap(v) { return Math.round(v / 10) * 10; }
+
+// ── Canvas mouse events ────────────────────────────────────────────────────
+canvas.addEventListener('mousedown', e => {
+  const p = pt(e);
+  if (tool === 'select') {
+    // Try furniture first
+    let hit = null;
+    for (let i = items.length - 1; i >= 0; i--) {
+      if (hitItem(items[i], p)) { hit = items[i]; break; }
+    }
+    if (hit) {
+      selectedItem = hit;
+      dragging = hit;
+      dragOffX = p.x - hit.x;
+      dragOffY = p.y - hit.y;
+      showPanel(hit);
+    } else {
+      clearSelection();
+      // Try doors / windows
+      let found = false;
+      for (let d of doors) {
+        if (Math.hypot(p.x - d.x, p.y - d.y) < 22) {
+          dragging = d; dragOffX = p.x - d.x; dragOffY = p.y - d.y; found = true; break;
+        }
+      }
+      if (!found) {
+        for (let w of windows) {
+          if (Math.hypot(p.x - w.x, p.y - w.y) < 22) {
+            dragging = w; dragOffX = p.x - w.x; dragOffY = p.y - w.y; break;
+          }
+        }
+      }
+    }
+  } else if (tool === 'wall') {
+    drawStart = { x: snap(p.x), y: snap(p.y) };
+  } else if (tool === 'door') {
+    doors.push({ x: snap(p.x), y: snap(p.y) });
+    draw();
+    statusMsg.textContent = 'Door placed. Switch to Select to move it.';
+  } else if (tool === 'window') {
+    windows.push({ x: snap(p.x), y: snap(p.y) });
+    draw();
+    statusMsg.textContent = 'Window placed. Switch to Select to move it.';
+  }
+});
+
+canvas.addEventListener('mousemove', e => {
+  const p = pt(e);
+  statusCoords.textContent = `x: ${Math.round(p.x)}  y: ${Math.round(p.y)}`;
+  if (tool === 'wall' && drawStart) {
+    drawPreview = { x2: snap(p.x), y2: snap(p.y) };
+    draw();
+  }
+  if (dragging && tool === 'select') {
+    dragging.x = snap(p.x - dragOffX);
+    dragging.y = snap(p.y - dragOffY);
+    draw();
+  }
+});
+
+canvas.addEventListener('mouseup', e => {
+  const p = pt(e);
+  if (tool === 'wall' && drawStart) {
+    const x2 = snap(p.x), y2 = snap(p.y);
+    if (Math.hypot(x2 - drawStart.x, y2 - drawStart.y) > 20) {
+      const room = { x1: drawStart.x, y1: drawStart.y, x2, y2, label: 'Room', color: floorColor };
+      showRoomLabelPopup(room);
+    }
+    drawStart = null; drawPreview = null; draw();
+  }
+  dragging = null;
+});
+
+// ── Hit test ───────────────────────────────────────────────────────────────
+function hitItem(item, p) {
+  const sc = item.scale / 100;
+  const hw = item.w / 2 * sc, hh = item.h / 2 * sc;
+  return p.x >= item.x - hw && p.x <= item.x + hw &&
+         p.y >= item.y - hh && p.y <= item.y + hh;
+}
+
+// ── Selected panel ─────────────────────────────────────────────────────────
+function showPanel(item) {
+  selPanel.style.display = 'flex';
+  document.getElementById('sel-name').textContent = item.label;
+  document.getElementById('sel-color').value = item.color;
+  document.getElementById('sel-rot').value   = item.rot;
+  document.getElementById('sel-rot-val').textContent   = item.rot + '°';
+  document.getElementById('sel-scale').value = item.scale;
+  document.getElementById('sel-scale-val').textContent = item.scale + '%';
+}
+function clearSelection() {
+  selectedItem = null;
+  selPanel.style.display = 'none';
+}
+function updateSelected(prop, val) {
+  if (!selectedItem) return;
+  selectedItem[prop] = val;
+  if (prop === 'rot')   document.getElementById('sel-rot-val').textContent   = val + '°';
+  if (prop === 'scale') document.getElementById('sel-scale-val').textContent = val + '%';
+  draw();
+}
+function deleteSelected() {
+  if (!selectedItem) return;
+  items = items.filter(i => i !== selectedItem);
+  clearSelection();
+  draw();
+}
+
+// ── Drag & drop from sidebar ───────────────────────────────────────────────
+document.querySelectorAll('.furn-item').forEach(el => {
+  el.addEventListener('dragstart', e => {
+    dragFurnData = {
+      type:  el.dataset.type,
+      w:     +el.dataset.w,
+      h:     +el.dataset.h,
+      label: el.dataset.label,
+      shape: el.dataset.shape || 'rect'
+    };
+    e.dataTransfer.effectAllowed = 'copy';
+  });
+});
+
+wrap.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+wrap.addEventListener('drop', e => {
+  e.preventDefault();
+  if (!dragFurnData) return;
+  const r = canvas.getBoundingClientRect();
+  const x = snap(e.clientX - r.left);
+  const y = snap(e.clientY - r.top);
+  const item = {
+    id:    Date.now(),
+    type:  dragFurnData.type,
+    x, y,
+    w:     dragFurnData.w,
+    h:     dragFurnData.h,
+    label: dragFurnData.label,
+    shape: dragFurnData.shape,
+    color: FURN_COLORS[dragFurnData.type] || '#9b8ea0',
+    rot:   0,
+    scale: 100
+  };
+  items.push(item);
+  selectedItem = item;
+  showPanel(item);
+  setTool('select');
+  draw();
+  dragFurnData = null;
+  statusMsg.textContent = `${item.label} added. Click to select, drag to reposition.`;
+});
+
+// ── Export ─────────────────────────────────────────────────────────────────
+function exportPNG() {
+  const link = document.createElement('a');
+  link.download = 'room-plan.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+// ── DRAW ───────────────────────────────────────────────────────────────────
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  drawGrid();
+  drawRooms();
+  drawDoors();
+  drawWindows();
+  drawItems();
+  // Preview while drawing
+  if (drawStart && drawPreview) {
+    ctx.save();
+    ctx.strokeStyle = '#378ADD';
+    ctx.lineWidth   = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.strokeRect(
+      Math.min(drawStart.x, drawPreview.x2),
+      Math.min(drawStart.y, drawPreview.y2),
+      Math.abs(drawPreview.x2 - drawStart.x),
+      Math.abs(drawPreview.y2 - drawStart.y)
+    );
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+}
+
+function drawGrid() {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0,0,0,.05)';
+  ctx.lineWidth = 0.5;
+  for (let x = 0; x < W; x += 10) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 10) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(0,0,0,.10)';
+  for (let x = 0; x < W; x += 50) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 50) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  ctx.restore();
+}
+
+function drawRooms() {
+  for (const r of rooms) {
+    const x = Math.min(r.x1, r.x2), y = Math.min(r.y1, r.y2);
+    const w = Math.abs(r.x2 - r.x1), h = Math.abs(r.y2 - r.y1);
+    ctx.save();
+    // Floor fill
+    ctx.globalAlpha = 0.65;
+    ctx.fillStyle = r.color || floorColor;
+    ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 1;
+    // Wall stroke
+    ctx.strokeStyle = '#4a4035';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(x, y, w, h);
+    // Inner wall detail
+    ctx.strokeStyle = 'rgba(255,255,255,.3)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 4, y + 4, w - 8, h - 8);
+    // Label
+    ctx.fillStyle = 'rgba(0,0,0,.55)';
+    ctx.font = 'bold 13px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText(r.label, x + w / 2, y + 20);
+    ctx.font = '10px system-ui';
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.fillText(`${w} × ${h}`, x + w / 2, y + 33);
+    ctx.restore();
+  }
+}
+
+function drawDoors() {
+  for (const d of doors) {
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    // Door sill
+    ctx.fillStyle   = '#e8c87a';
+    ctx.strokeStyle = '#8a6030';
+    ctx.lineWidth   = 2.5;
+    ctx.fillRect(-22, -4, 44, 8);
+    ctx.strokeRect(-22, -4, 44, 8);
+    // Swing arc
+    ctx.beginPath();
+    ctx.arc(-22, -4, 44, 0, Math.PI / 2);
+    ctx.strokeStyle = '#c09040';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#8a6030';
+    ctx.font = '10px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('Door', 0, 18);
+    ctx.restore();
+  }
+}
+
+function drawWindows() {
+  for (const w of windows) {
+    ctx.save();
+    ctx.translate(w.x, w.y);
+    ctx.fillStyle   = '#a8d8f0';
+    ctx.strokeStyle = '#4488aa';
+    ctx.lineWidth   = 2;
+    ctx.fillRect(-28, -6, 56, 12);
+    ctx.strokeRect(-28, -6, 56, 12);
+    // Panes
+    ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, 6);
+    ctx.strokeStyle = '#4488aa'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-28, 0); ctx.lineTo(28, 0); ctx.stroke();
+    ctx.fillStyle = '#336688';
+    ctx.font = '10px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('Window', 0, 20);
+    ctx.restore();
+  }
+}
+
+function drawItems() {
+  for (const item of items) {
+    ctx.save();
+    const sc = item.scale / 100;
+    const w  = item.w * sc;
+    const h  = item.h * sc;
+
+    ctx.translate(item.x, item.y);
+    ctx.rotate(item.rot * Math.PI / 180);
+
+    // Selection highlight
+    if (item === selectedItem) {
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth   = 2.5;
+      ctx.setLineDash([5, 3]);
+      if (item.shape === 'circle') {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, w / 2 + 6, h / 2 + 6, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.strokeRect(-w / 2 - 6, -h / 2 - 6, w + 12, h + 12);
+      }
+      ctx.setLineDash([]);
+    }
+
+    // Shape
+    ctx.fillStyle   = item.color;
+    ctx.strokeStyle = 'rgba(0,0,0,.2)';
+    ctx.lineWidth   = 1;
+
+    if (item.shape === 'circle') {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    } else {
+      roundRect(ctx, -w / 2, -h / 2, w, h, 5);
+      ctx.fill(); ctx.stroke();
+      drawFurnDetail(ctx, item.type, w, h);
+    }
+
+    // Emoji
+    const em = EMOJI[item.type];
+    if (em && w > 30 && h > 20) {
+      ctx.font = `${Math.min(w, h) * 0.42}px serif`;
+      ctx.textAlign    = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(em, 0, h > 40 ? -4 : 0);
+    }
+
+    // Label
+    if (w > 40) {
+      ctx.font          = `${Math.max(9, Math.min(11, w / 9))}px system-ui`;
+      ctx.fillStyle     = 'rgba(0,0,0,.55)';
+      ctx.textAlign     = 'center';
+      ctx.textBaseline  = 'bottom';
+      ctx.fillText(item.label, 0, h / 2 - 2);
+    }
+
+    ctx.restore();
+  }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawFurnDetail(ctx, type, w, h) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0,0,0,.12)';
+  ctx.lineWidth = 1;
+  if (type === 'sofa' || type === 'loveseat') {
+    const seats = type === 'sofa' ? 3 : 2;
+    const bh = h * 0.42;
+    ctx.strokeRect(-w / 2 + 4, -h / 2 + h - bh - 4, w - 8, bh);
+    const sw = (w - 8) / seats;
+    for (let i = 0; i < seats; i++) {
+      ctx.strokeRect(-w / 2 + 4 + i * sw, -h / 2 + h - bh - 4, sw, bh);
+    }
+    // Back
+    ctx.strokeRect(-w / 2 + 4, -h / 2 + 4, w - 8, h * 0.3);
+  }
+  if (type === 'dining-table') {
+    ctx.strokeRect(-w / 2 + 8, -h / 2 + 8, w - 16, h - 16);
+  }
+  if (type === 'desk') {
+    ctx.strokeRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12);
+    ctx.beginPath(); ctx.arc(w / 2 - 14, 0, 8, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (type === 'bed-king' || type === 'bed-queen' || type === 'bed-single') {
+    // Pillow area
+    ctx.fillStyle = 'rgba(255,255,255,.3)';
+    ctx.fillRect(-w / 2 + 8, -h / 2 + 8, w - 16, h * 0.3);
+    ctx.strokeRect(-w / 2 + 8, -h / 2 + 8, w - 16, h * 0.3);
+    // Headboard
+    ctx.fillStyle = 'rgba(0,0,0,.1)';
+    ctx.fillRect(-w / 2, -h / 2, w, 10);
+  }
+  ctx.restore();
+}
+</script>
+</body>
+</html>
